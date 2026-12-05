@@ -1,11 +1,11 @@
-# xxt-exam-export
+# wisdomtree-exam-export
 
-> 学习通 / 智慧树 在线考试（`onlineexamh5new.zhihuishu.com`）的 **Tampermonkey 脚本**：
+> 智慧树 / 知到（WisdomTree / Zhidao）在线考试（`onlineexamh5new.zhihuishu.com`）的 **Tampermonkey 脚本**：
 > 在考试页把**题目和选项**导出成 Markdown / CSV / JSON，并可按你给的**答案表自动勾选**。
 >
 > 只做两件事：读页面已有的数据、点页面上的选项。**不会替你交卷**，也不伪造任何学习记录。
 
-脚本名：`xxt-exam-export`（Tampermonkey 里的显示名也是这个）。
+脚本名：`wisdomtree-exam-export`（WisdomTree = 智慧树；Tampermonkey 里的显示名也是这个）。
 
 ---
 
@@ -20,7 +20,7 @@
 ## 安装
 
 1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/)（Chrome / Edge / Firefox 均可）。
-2. 新建脚本，把 `xxt-exam-export.user.js` 全文粘贴进去，保存。
+2. 新建脚本，把 `wisdomtree-exam-export.user.js` 全文粘贴进去，保存。
 3. **先装脚本再打开考试页**（脚本默认 `document-start` 运行，要抓页面第一次取卷的响应）；
    已经打开过页面的，刷新一下即可。
 
@@ -121,7 +121,7 @@ https://onlineexamh5new.zhihuishu.com/stuExamWeb.html#/webExamList/doexamination
 ## 文件
 
 ```
-xxt-exam-export.user.js   油猴脚本本体
+wisdomtree-exam-export.user.js   油猴脚本本体
 test_user_script.js       无浏览器单测（stub 最小 DOM）
 README.md                 本文件
 ```
@@ -139,7 +139,7 @@ node test_user_script.js
 调试用接口挂在控制台：
 
 ```js
-__xxtExamExportApi.examBase      // 抓到的原始试卷
-__xxtExamExportApi.currentQuestions()
-__xxtExamExportApi.parseAnswerTable('单选\n1. B')
+__wisdomtreeExamExportApi.examBase      // 抓到的原始试卷
+__wisdomtreeExamExportApi.currentQuestions()
+__wisdomtreeExamExportApi.parseAnswerTable('单选\n1. B')
 ```

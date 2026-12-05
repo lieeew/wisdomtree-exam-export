@@ -153,7 +153,7 @@ const sandbox = {
     body,
     documentElement: body,
     createElement: () => el('div', '', ''),
-    getElementById: (id) => (id === 'xxt-exam-export' ? panel : null),
+    getElementById: (id) => (id === 'wisdomtree-exam-export' ? panel : null),
     addEventListener: () => {},
     querySelectorAll: (sel) => body.querySelectorAll(sel),
   },
@@ -167,9 +167,9 @@ let panel = null;
 sandbox.window = sandbox;
 sandbox.XMLHttpRequest.prototype = {open() {}, send() {}, addEventListener() {}};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(__dirname, 'xxt-exam-export.user.js'), 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(path.join(__dirname, 'wisdomtree-exam-export.user.js'), 'utf8'), sandbox);
 
-const api = sandbox.window.__xxtExamExportApi;
+const api = sandbox.window.__wisdomtreeExamExportApi;
 assert(api, '调试接口没挂上');
 
 // ---------------------------------------------------------------- 抓包 → 导出
@@ -325,7 +325,7 @@ const forceCheck = (opt, v) => {
   function normalCaller() { return sandbox.window.setTimeout(() => {}, 10); }
   assert.strictEqual(checkoutNotTrustScript(), undefined, '检测用的定时器没有被丢弃');
   assert.notStrictEqual(normalCaller(), undefined, '普通定时器被误伤');
-  assert.strictEqual(sandbox.window.__xxtAmnesty, true, '大赦补丁没装上');
+  assert.strictEqual(sandbox.window.__wisdomtreeAmnesty, true, '大赦补丁没装上');
 
   console.log('--- Markdown ---\n' + md);
   console.log('全部断言通过 ✔');

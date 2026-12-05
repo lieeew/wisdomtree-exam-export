@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         xxt-exam-export
-// @namespace    https://github.com/local/xxt-exam-export
-// @version      1.2.0
+// @name         wisdomtree-exam-export
+// @namespace    https://github.com/local/wisdomtree-exam-export
+// @version      1.3.0
 // @description  学习通/智慧树（onlineexamh5new.zhihuishu.com）在线考试题目导出与自动填答：导出题目/选项为 Markdown、CSV、JSON，并可按答案表自动勾选。只读，不交卷。
 // @author       local
 // @match        https://onlineexamh5new.zhihuishu.com/*
@@ -21,8 +21,8 @@
 (function () {
     'use strict';
 
-    if (window.__xxtExamExport) return;
-    window.__xxtExamExport = true;
+    if (window.__wisdomtreeExamExport) return;
+    window.__wisdomtreeExamExport = true;
 
     // ---------------------------------------------------------------- 大赦天下
     // 平台在 created 里就跑 checkoutNotTrustScript()：
@@ -31,8 +31,8 @@
     // 脚本在 document-start 抢先接管 setTimeout/setInterval，页面 bundle 之后拿到的就是接管版，
     // 于是来自 checkoutNotTrustScript 的定时器被直接丢掉，检测不再触发。
     (function amnesty() {
-        if (window.__xxtAmnesty) return;
-        window.__xxtAmnesty = true;
+        if (window.__wisdomtreeAmnesty) return;
+        window.__wisdomtreeAmnesty = true;
         const originInterval = window.setInterval;
         const originTimeout = window.setTimeout;
         const fromDetector = (stack) => !!stack && stack.indexOf('checkoutNotTrustScript') !== -1;
@@ -90,14 +90,14 @@
         const origOpen = proto.open;
         const origSend = proto.send;
         proto.open = function (method, url) {
-            this.__xxtUrl = String(url);
+            this.__wtUrl = String(url);
             return origOpen.apply(this, arguments);
         };
         proto.send = function () {
             this.addEventListener('load', () => {
                 try {
                     const body = this.responseType === 'json' ? this.response : this.responseText;
-                    handle(this.responseURL || this.__xxtUrl, body);
+                    handle(this.responseURL || this.__wtUrl, body);
                 } catch (e) { /* 忽略 */ }
             });
             return origSend.apply(this, arguments);
@@ -227,7 +227,8 @@
     // 点 .nodeLab 会走组件的 handleClickCheck → 勾选并立刻 saveStudentAnswer。
     // 同一题 3 秒内只能点一次（组件里的 timeOut300 节流），所以同题多选要间隔 3 秒以上。
 
-    const ANSWER_KEY = 'xxt-exam-answer-table';
+    const ANSWER_KEY = 'wisdomtree-exam-answer-table';
+    const ANSWER_KEY_LEGACY = 'xxt-exam-answer-table';   // 旧版本存的答案表，兼容一下
 
     function sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
@@ -484,7 +485,7 @@
 
     function buildPanel() {
         const wrap = document.createElement('div');
-        wrap.id = 'xxt-exam-export';
+        wrap.id = 'wisdomtree-exam-export';
         wrap.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;width:280px;' +
             'background:#fff;border:1px solid #e0e0e0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.15);' +
             'font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#333;';
@@ -512,7 +513,7 @@
         box.rows = 4;
         box.spellcheck = false;
         box.placeholder = '单选\n1. B  说明文字（可省略）\n多选\n2. ACD\n判断\n3. B';
-        box.value = localStorage.getItem(ANSWER_KEY) || '';
+        box.value = localStorage.getItem(ANSWER_KEY) || localStorage.getItem(ANSWER_KEY_LEGACY) || '';
         box.style.cssText = 'width:100%;box-sizing:border-box;font:12px/1.6 monospace;margin-bottom:6px;' +
             'border:1px solid #ddd;border-radius:4px;padding:4px;resize:vertical;';
         box.addEventListener('input', () => {
@@ -552,7 +553,7 @@
 
     function boot() {
         if (!document.body) return setTimeout(boot, 100);
-        if (!document.getElementById('xxt-exam-export')) buildPanel();
+        if (!document.getElementById('wisdomtree-exam-export')) buildPanel();
         render();
     }
 
@@ -563,7 +564,7 @@
     }
 
     // 控制台调试用
-    window.__xxtExamExportApi = {
+    window.__wisdomtreeExamExportApi = {
         get examBase() { return examBase; },
         buildQuestions, renderMarkdown, renderCsv, renderJson,
         parseAnswerTable, valueToLetters, collectBlocks, buildPlan, applyPlan,
