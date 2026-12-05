@@ -1,9 +1,11 @@
 # xxt-exam-export
 
-学习通 / 智慧树 在线考试（`onlineexamh5new.zhihuishu.com`）的 **Tampermonkey 脚本**：
-在考试页把**题目和选项**导出成 Markdown / CSV / JSON，并可按你给的**答案表自动勾选**。
+> 学习通 / 智慧树 在线考试（`onlineexamh5new.zhihuishu.com`）的 **Tampermonkey 脚本**：
+> 在考试页把**题目和选项**导出成 Markdown / CSV / JSON，并可按你给的**答案表自动勾选**。
+>
+> 只做两件事：读页面已有的数据、点页面上的选项。**不会替你交卷**，也不伪造任何学习记录。
 
-只做两件事：读页面已有的数据、点页面上的选项。**不会替你交卷**，也不伪造任何学习记录。
+脚本名：`xxt-exam-export`（Tampermonkey 里的显示名也是这个）。
 
 ---
 
