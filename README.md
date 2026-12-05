@@ -124,6 +124,7 @@ https://onlineexamh5new.zhihuishu.com/stuExamWeb.html#/webExamList/doexamination
 wisdomtree-exam-export.user.js   油猴脚本本体
 test_user_script.js       无浏览器单测（stub 最小 DOM）
 README.md                 本文件
+LICENSE                   MIT 许可（Greasy Fork 上显示用）
 ```
 
 ## 开发 / 自测
@@ -143,3 +144,70 @@ __wisdomtreeExamExportApi.examBase      // 抓到的原始试卷
 __wisdomtreeExamExportApi.currentQuestions()
 __wisdomtreeExamExportApi.parseAnswerTable('单选\n1. B')
 ```
+
+## 发布到 Greasy Fork
+
+### 一次性准备
+
+1. 仓库先放到 GitHub（`@namespace` 得是个你自己打得开的地址）：
+
+   ```bash
+   git remote add origin https://github.com/lieeew/wisdomtree-exam-export.git
+   git push -u origin master
+   ```
+
+   用户名不是 `lieeew` 的话，把脚本头部和上面命令里的 `lieeew` 一起换掉。
+
+2. 元数据字段（`wisdomtree-exam-export.user.js` 顶部）：
+
+   | 字段 | 说明 |
+   |---|---|
+   | `@name` | 一旦发布就不要再改，改名会被当成另一个脚本 |
+   | `@namespace` | 脚本的身份标识，**发布后不能再改**，改了老用户就收不到更新 |
+   | `@version` | 每次发版必须比线上大：`1.3.0 → 1.3.1 → 1.4.0` |
+   | `@description` | 会预填成 Greasy Fork 站点上的脚本介绍 |
+   | `@license` | `MIT` |
+   | `@homepageURL` / `@supportURL` | GitHub 仓库和 issues 页面 |
+   | `@downloadURL` / `@updateURL` | **不要写**。Greasy Fork 用自己的地址托管，装完就能自动更新 |
+
+### 上传
+
+1. 注册并登录 <https://greasyfork.org/zh-CN>。
+2. 打开「脚本列表 → 添加新脚本」：<https://greasyfork.org/zh-CN/scripts/new>。
+3. 填表单（这页的「名称 / 描述」和脚本头部的 `@name` / `@description` 要一致，不然两边对不上）：
+
+   | 表单字段 | 填什么 |
+   |---|---|
+   | 脚本类型 | **公开用户脚本**（发布后任何人都能装；「未上架」别人搜不到，「库」是给 `@require` 用的） |
+   | 名称 | `wisdomtree-exam-export` |
+   | 描述 | 学习通/智慧树（WisdomTree / Zhidao）在线考试题目导出：把题目和选项导出为 Markdown / CSV / JSON，并可按答案表自动勾选。只读，不交卷。 |
+   | 代码 | 把 `wisdomtree-exam-export.user.js` 全文粘进去 |
+   | 或本地上传 | 更省事：点 **Choose File** 直接选 `wisdomtree-exam-export.user.js`，代码框会自己填上 |
+
+4. 提交后跳到脚本页面，去「编辑」把 **主页**、**支持** 补成 GitHub 仓库地址，确认 **许可** 是 MIT，保存。
+5. 脚本页会显示版本号 `1.3.0` 和你写的描述，装一次试试：Greasy Fork 点「安装」会给出一条
+   `https://update.greasyfork.org/scripts/xxxxx/wisdomtree-exam-export.user.js` 的链接，
+   浏览器打开它能下载到脚本就说明托管好了。
+
+### 更新已发布的脚本
+
+1. 改代码 → 把 `@version` 调大（**必须大于线上版本**，否则会被拒）。
+2. 打开脚本页 →「编辑」→ 把新代码整段粘回代码框 → 保存。
+3. 站点提示「新的版本」，版本历史里会多一条记录，老用户下次检查更新就能拿到。
+4. 别用「添加新脚本」发新版，那样会变成两个脚本。
+
+### 发版前自检
+
+```bash
+node test_user_script.js                       # 链路还正常
+head -15 wisdomtree-exam-export.user.js        # name/namespace 没动、version 变大了
+```
+
+Greasy Fork 会检查代码语法、有没有压缩混淆、描述是不是默认文案。本项目源码是正常缩进的，
+问题不大。要命的是两点：**代码必须是完整的一份**（不要贴省略号），**`@version` 一定要加**。
+
+### 可能会被拒 / 下架
+
+- 「大赦天下」那段是绕开目标站的异常脚本检测，属于跟平台规则对抗。Greasy Fork 审核或用户投诉
+  都可能让它下架；真被下架就把 `amnesty()` 那段删掉，重新发一版纯导出功能。
+- 目标平台的条款一般也禁止自动化答题。公开发布脚本等于公开可用，账号风险自己担。

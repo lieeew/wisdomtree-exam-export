@@ -1,9 +1,12 @@
 // ==UserScript==
 // @name         wisdomtree-exam-export
-// @namespace    https://github.com/local/wisdomtree-exam-export
+// @namespace    https://github.com/lieeew/wisdomtree-exam-export
 // @version      1.3.0
-// @description  学习通/智慧树（onlineexamh5new.zhihuishu.com）在线考试题目导出与自动填答：导出题目/选项为 Markdown、CSV、JSON，并可按答案表自动勾选。只读，不交卷。
-// @author       local
+// @description  学习通/智慧树（WisdomTree / Zhidao）在线考试题目导出：把题目和选项导出为 Markdown / CSV / JSON，并可按答案表自动勾选。只读，不交卷。
+// @author       leikooo
+// @license      MIT
+// @homepageURL  https://github.com/lieeew/wisdomtree-exam-export
+// @supportURL   https://github.com/lieeew/wisdomtree-exam-export/issues
 // @match        https://onlineexamh5new.zhihuishu.com/*
 // @match        https://examh5.zhihuishu.com/*
 // @match        https://exampc.zhihuishu.com/*
