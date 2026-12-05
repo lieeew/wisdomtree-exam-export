@@ -342,12 +342,13 @@
                 const input = lab.querySelector('input');
                 return {
                     el: lab,
+                    input: input,
+                    inputType: input ? (input.type || '') : '',
                     letter: letterEl ? letterEl.textContent.replace(/[^A-Za-z]/g, '').toUpperCase() : '',
                     id: input ? input.value : '',
                     text: contentEl
                         ? contentEl.textContent.replace(/\s+/g, ' ').trim()
                         : lab.textContent.replace(/\s+/g, ' ').trim(),
-                    checked: !!lab.querySelector('.onChecked') || !!(input && input.checked),
                 };
             });
             blocks.push({
@@ -411,21 +412,53 @@
         return plan;
     }
 
+    // 选项当前是否被选中：选中时会给 .node_detail / 字母加 .onChecked，input.checked 也会同步
+    function optionChecked(opt) {
+        return !!opt.el.querySelector('.onChecked') || !!(opt.input && opt.input.checked);
+    }
+
+    // 点一下并确认状态真的变了；被组件的 3 秒节流吞掉就等一会重试
+    async function setOption(opt, want) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+            if (optionChecked(opt) === want) return true;
+            opt.el.click();
+            const deadline = Date.now() + 1200;
+            while (Date.now() < deadline) {
+                await sleep(150);
+                if (optionChecked(opt) === want) return true;
+            }
+            await sleep(2200);   // 节流还没过，等一下再点
+        }
+        return optionChecked(opt) === want;
+    }
+
     async function applyPlan(plan) {
         let filled = 0;
         const notes = [];
-        let lastBlock = null;
         for (const item of plan) {
             if (!item.block) { notes.push(item.note); continue; }
             if (item.note) notes.push(item.note);
-            for (const opt of item.targets) {
-                if (opt.checked) continue;
-                // 同一题 3 秒节流，不同题 0.9 秒，给 saveStudentAnswer 留时间
-                await sleep(lastBlock === item.block ? 3200 : 900);
-                lastBlock = item.block;
-                opt.el.click();
-                filled++;
+            const multi = item.block.options.some((o) => o.inputType === 'checkbox');
+            // 先把之前选的全部取消（多选才能取消；单选/判断点目标选项本身就相当于替换）
+            if (multi) {
+                for (const opt of item.block.options) {
+                    if (item.targets.indexOf(opt) >= 0) continue;
+                    if (!optionChecked(opt)) continue;
+                    if (await setOption(opt, false)) {
+                        notes.push('第 ' + (item.block.num || '?') + ' 题已取消旧选项 ' + opt.letter);
+                    }
+                }
             }
+            // 再选目标选项
+            for (const opt of item.targets) {
+                if (optionChecked(opt)) continue;
+                if (await setOption(opt, true)) {
+                    filled++;
+                } else {
+                    notes.push('第 ' + (item.block.num || '?') + ' 题选项 ' + opt.letter + ' 没点上');
+                }
+            }
+            await sleep(600);
         }
         return {filled, notes};
     }

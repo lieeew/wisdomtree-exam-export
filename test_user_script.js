@@ -72,39 +72,63 @@ function link(node) {
   return node;
 }
 
-function option(letter, id, text, checked) {
+// 模拟组件 handleClickCheck：单选互斥、多选开关，并同步 .onChecked 与 input.checked
+function option(letter, id, text, checked, type, group) {
   const letterEl = el('span', 'mr10', letter + '.');
   const contentEl = el('div', 'node_detail', text);
   const input = el('input', '', '');
   input.value = id;
+  input.type = type || 'radio';
   input.checked = !!checked;
   const inner = el('div', 'fl ffff', '', [input, letterEl, contentEl]);
   const label = el('div', 'label clearfix', '', [inner]);
   const lab = el('div', 'nodeLab nodeLab12', '', [label]);
-  if (checked) letterEl.className = 'mr10 onChecked';
-  return lab;
+  const opt = {
+    el: lab, input, letterEl, contentEl,
+    setChecked(v) {
+      input.checked = v;
+      letterEl.className = v ? 'mr10 onChecked' : 'mr10';
+      contentEl.className = v ? 'node_detail onChecked' : 'node_detail';
+    },
+  };
+  lab.click = function () {
+    if ((type || 'radio') === 'radio') {
+      (opt.group || group || []).forEach((o) => o.setChecked(false));
+      opt.setChecked(true);
+    } else {
+      opt.setChecked(!input.checked);
+    }
+    lab.clicks++;
+  };
+  if (checked) opt.setChecked(true);
+  return opt;
 }
 
-function question(num, stem, options, type) {
+function question(num, stem, optionSpecs, type) {
+  const opts = optionSpecs.map((spec) => option(spec[0], spec[1], spec[2], spec[3], spec[4], null));
+  opts.forEach((o) => { o.group = opts; });
   const numSpan = el('span', '', String(num));
   const numBox = el('div', 'subject_num fl', '', [numSpan]);
   const describe = el('div', 'subject_describe', stem);
   const typeSpan = el('span', 'subject_type', '【' + (type || '单选题') + '】 (2分)');
   const typeAnnex = el('div', 'subject_type_annex', '', [typeSpan]);
   const typeBox = el('div', 'subject_type_describe fl', '', [numBox, typeAnnex, describe]);
-  const nodeBox = el('div', 'subject_node', '', options);
+  const nodeBox = el('div', 'subject_node', '', opts.map((o) => o.el));
   const stemBox = el('div', 'subject_stem clearfix', '', [typeBox, nodeBox]);
-  return el('div', 'examPaper_subject mt20', '', [stemBox]);
+  const block = el('div', 'examPaper_subject mt20', '', [stemBox]);
+  block.options = opts;
+  return block;
 }
 
 // ---------------------------------------------------------------- 沙箱
 
 const body = el('body');
 const page = el('div', 'wrap', '', [
-  question(1, '中国的首都是哪里？', [option('A', '11', '上海'), option('B', '12', '北京'), option('C', '13', '广州')], '单选题'),
-  question(2, '红烧肉怎么做？', [option('A', '41', '文火'), option('B', '42', '武火'), option('C', '43', '旺火'), option('D', '44', ' microw')], '单选题'),
-  question(3, '下列哪些是直辖市？', [option('A', '31', '北京'), option('B', '32', '上海'), option('C', '33', '重庆'), option('D', '34', '天津')], '多选题'),
-  question(4, '判断：地球是圆的', [option('A', '21', '正确'), option('B', '22', '错误')], '判断题'),
+  question(1, '中国的首都是哪里？', [['A', '11', '上海'], ['B', '12', '北京'], ['C', '13', '广州', true]], '单选题'),
+  question(2, '红烧肉怎么做？', [['A', '41', '文火'], ['B', '42', '武火'], ['C', '43', '旺火', true], ['D', '44', '微火']], '单选题'),
+  question(3, '下列哪些是直辖市？', [['A', '31', '北京', false, 'checkbox'], ['B', '32', '上海', true, 'checkbox'],
+    ['C', '33', '重庆', false, 'checkbox'], ['D', '34', '天津', false, 'checkbox']], '多选题'),
+  question(4, '判断：地球是圆的', [['A', '21', '正确'], ['B', '22', '错误']], '判断题'),
 ]);
 body.children.push(page);
 link(body);
@@ -256,13 +280,45 @@ assert.strictEqual(tplan[2].block.num, 3, '多选题没对上');
 assert.strictEqual(tplan[3].block.num, 4, '判断题没对上');
 assert.strictEqual(tplan[2].targets.map((o) => o.letter).join(''), 'ACD', '多选目标选项不对');
 
+// ---- 先取消旧的，再选新的 ----
+const isChecked = (opt) => !!opt.el.querySelector('.onChecked') || !!opt.input.checked;
+const forceCheck = (opt, v) => {
+  opt.input.checked = v;
+  const letter = opt.el.querySelector('.mr10');
+  if (letter) letter.className = v ? 'mr10 onChecked' : 'mr10';
+};
+
 (async () => {
+  // 1) 基础点选
   const result = await api.applyPlan(plan);
   assert.strictEqual(result.filled, 2, '点选数量不对');
   assert.strictEqual(result.notes.length, 0, '不该有报错');
   assert.strictEqual(blocks[0].options[1].el.clicks, 1, 'B 选项没点上');
   assert.strictEqual(blocks[1].options[0].el.clicks, 1, 'A 选项没点上');
   assert.strictEqual(blocks[0].options[0].el.clicks, 0, '点错选项');
+
+  // 2) 多选题（第 3 题）预置勾了 B，答案表说选 A、C → B 要被取消
+  const multiRows = api.parseAnswerTable('多选\n1. AC');
+  const multiPlan = api.buildPlan(multiRows, collectBlocks());
+  const multiBlock = multiPlan[0].block;
+  assert.strictEqual(multiBlock.num, 3, '多选题没对上');
+  const before = multiBlock.options.filter((o) => isChecked(o)).map((o) => o.letter);
+  assert.strictEqual(JSON.stringify(before), '["B"]', '预置状态不对');
+  const mr = await api.applyPlan(multiPlan);
+  assert.strictEqual(mr.filled, 2, '应点两个选项');
+  const after = multiBlock.options.filter((o) => isChecked(o)).map((o) => o.letter);
+  assert.strictEqual(JSON.stringify(after), '["A","C"]', '旧选项没取消或没选上新的');
+  assert.ok(mr.notes.join(' ').indexOf('已取消旧选项 B') >= 0, '没提示取消了旧选项');
+
+  // 3) 判断题（第 4 题）预置勾了 B，答案表说 A → 单选互斥，点 A 自动顶掉 B
+  const judgeBlock = blocks[3];
+  forceCheck(judgeBlock.options[1], true);
+  const judgeRows = api.parseAnswerTable('判断\n1. A');
+  const judgePlan = api.buildPlan(judgeRows, collectBlocks());
+  assert.strictEqual(judgePlan[0].block.num, 4, '判断题没对上');
+  await api.applyPlan(judgePlan);
+  const ja = judgeBlock.options.filter((o) => isChecked(o)).map((o) => o.letter);
+  assert.strictEqual(JSON.stringify(ja), '["A"]', '单选没替换成新答案');
 
   // 大赦天下：来自 checkoutNotTrustScript 的定时器被丢弃，其它照常
   function checkoutNotTrustScript() { return sandbox.window.setTimeout(() => {}, 10); }
