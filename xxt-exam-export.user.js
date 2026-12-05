@@ -233,6 +233,12 @@
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
+    const SECTION_TYPES = {
+        单选: ['单选'], 多选: ['多选'], 判断: ['判断'], 填空: ['填空'],
+        简答: ['简答', '主观', '论述'], 论述: ['简答', '主观', '论述'],
+        完形: ['完形'], 听力: ['听力'], 作文: ['作文'],
+    };
+
     function splitStemValue(raw) {
         const text = String(raw || '').trim();
         let m = /^(.+?)\s*(?:->|=>|→|\||｜)\s*(.+)$/.exec(text);
@@ -242,23 +248,62 @@
         return {stem: '', value: text};
     }
 
-    // 一行一题，支持：
-    //   1. B            按题号顺序
-    //   12. B / 12、B   按题号
-    //   题干 -> B       按题干
+    // 答案表格式（小节标题 + 题号行）：
+    //   单选
+    //   1. B   早:中:晚 = 3:4:3
+    //   11. ACD  减少外出就餐；多蒸煮少油炸
+    //   3. 中国的首都是哪里？ -> 北京
+    // 题号行里字母后面的内容只是说明，会被忽略；也支持只写答案（按顺序）。
     function parseAnswerTable(text) {
         const rows = [];
+        let section = '';
+        let indexInSection = 0;
         String(text || '').split(/\r?\n/).forEach((line) => {
             const t = line.trim();
             if (!t || t.startsWith('#') || t.startsWith('//')) return;
-            const m = /^(\d{1,3})\s*[.、,，:：)）]\s*(.+)$/.exec(t);
-            if (m) {
-                const rest = splitStemValue(m[2]);
-                rows.push({num: Number(m[1]), stem: rest.stem, value: rest.value});
+
+            const head = /^(单选|多选|判断|填空|简答|论述|完形|听力|作文)/.exec(t);
+            if (head && !/^\d/.test(t)) {
+                section = head[1];
+                indexInSection = 0;
                 return;
             }
-            const rest = splitStemValue(t);
-            rows.push({num: 0, stem: rest.stem, value: rest.value});
+
+            const numbered = /^(\d{1,3})\s*[.、,，:：)）]\s*(.*)$/.exec(t);
+            if (numbered) {
+                const num = Number(numbered[1]);
+                const rest = numbered[2].trim();
+                indexInSection++;
+                const letters = /^([A-Ha-h]{1,8}(?:\s*[,，、/]\s*[A-Ha-h]{1,8})*)/.exec(rest);
+                if (letters) {
+                    rows.push({
+                        num, section, indexInSection,
+                        letters: letters[1].toUpperCase().replace(/[^A-H]/g, ''),
+                        value: letters[1], note: rest.slice(letters[0].length).trim(),
+                    });
+                } else {
+                    const sv = splitStemValue(rest);
+                    rows.push({
+                        num, section, indexInSection,
+                        stem: sv.stem, value: sv.value, note: '',
+                    });
+                }
+                return;
+            }
+
+            if (/^[A-Ha-h]{1,8}(?:\s*[,，、/]\s*[A-Ha-h]{1,8})*$/.test(t)) {
+                indexInSection++;
+                rows.push({num: 0, section, indexInSection, letters: t.toUpperCase(), value: t, note: ''});
+                return;
+            }
+
+            const sv = splitStemValue(t);
+            if (sv.stem) {
+                indexInSection++;
+                rows.push({num: 0, section, indexInSection, stem: sv.stem, value: sv.value, note: ''});
+                return;
+            }
+            // 其余行当作说明文字，忽略
         });
         return rows;
     }
@@ -266,13 +311,21 @@
     function valueToLetters(value, options) {
         const v = String(value || '').trim();
         if (!v) return [];
-        if (/^[A-Ha-h][A-Ha-h\s,，、/|]*$/.test(v)) {
+        if (/^[A-Ha-h]{1,8}(?:\s*[,，、/]\s*[A-Ha-h]{1,8})*$/.test(v)) {
             return [...new Set(v.toUpperCase().match(/[A-H]/g))];
         }
-        // 当成选项内容：取最长的那个命中的选项
-        const hit = options.filter((o) => o.text && o.text.indexOf(v) >= 0)
-            .sort((a, b) => b.text.length - a.text.length)[0];
-        return hit ? [hit.letter] : [];
+        // 当成选项内容：先试整串，再试「」"《》里的片段，再试「或」分隔的候选
+        const candidates = [v];
+        (v.match(/[「『"“]([^」』"”]{1,40})[」』"”]/g) || []).forEach((q) => {
+            candidates.push(q.replace(/[「『"“」』"”]/g, ''));
+        });
+        v.split(/或|或者/).forEach((part) => { if (part.trim()) candidates.push(part.trim()); });
+        for (const cand of candidates) {
+            const hit = options.filter((o) => o.text && o.text.indexOf(cand) >= 0)
+                .sort((a, b) => b.text.length - a.text.length)[0];
+            if (hit) return [hit.letter];
+        }
+        return [];
     }
 
     function collectBlocks() {
@@ -281,6 +334,8 @@
             const own = (node) => node.closest('.examPaper_subject') === el;
             const numEl = Array.from(el.querySelectorAll('.subject_num span')).find(own);
             const stemEl = Array.from(el.querySelectorAll('.subject_describe, .smallStem_describe')).find(own);
+            const typeEl = Array.from(el.querySelectorAll('.subject_type')).find(own);
+            const typeMatch = typeEl ? /【(.+?)】/.exec(typeEl.textContent) : null;
             const options = Array.from(el.querySelectorAll('.nodeLab')).filter(own).map((lab) => {
                 const letterEl = lab.querySelector('.mr10, .ABCase');
                 const contentEl = lab.querySelector('.node_detail');
@@ -298,6 +353,7 @@
             blocks.push({
                 el,
                 num: numEl ? parseInt(numEl.textContent.trim(), 10) : NaN,
+                type: typeMatch ? typeMatch[1].trim() : '',
                 stem: stemEl ? stemEl.textContent.replace(/\s+/g, ' ').trim() : '',
                 options,
             });
@@ -310,14 +366,24 @@
         const used = new Set();
         rows.forEach((row, i) => {
             let block = null;
-            if (row.num) {
-                block = blocks.find((b) => b.num === row.num);
-            } else if (row.stem) {
+            // 1) 小节 + 小节内序号（最可靠：不受题号编排影响）
+            if (row.section) {
+                const types = SECTION_TYPES[row.section] || [row.section];
+                const cands = blocks.filter((b) => types.some((t) => (b.type || '').indexOf(t) >= 0));
+                if (cands[row.indexInSection - 1]) block = cands[row.indexInSection - 1];
+            }
+            // 2) 全局题号
+            if (!block && row.num) {
+                const same = blocks.filter((b) => b.num === row.num);
+                if (same.length === 1) block = same[0];
+            }
+            // 3) 题干
+            if (!block && row.stem) {
                 block = blocks.find((b) => b.stem && (b.stem === row.stem ||
                     b.stem.indexOf(row.stem) >= 0 || row.stem.indexOf(b.stem) >= 0));
-            } else {
-                block = blocks.filter((b) => !used.has(b))[0];
             }
+            // 4) 顺序
+            if (!block) block = blocks.filter((b) => !used.has(b))[0];
             if (!block) {
                 plan.push({note: '第 ' + (row.num || i + 1) + ' 题在页面里没找到'});
                 return;
@@ -325,7 +391,8 @@
             used.add(block);
             const letters = valueToLetters(row.value, block.options);
             if (!letters.length) {
-                plan.push({note: '第 ' + (block.num || i + 1) + ' 题没认出答案：' + row.value});
+                plan.push({note: '第 ' + (block.num || i + 1) + ' 题没认出答案，请写成字母（如 ' +
+                    (block.num || i + 1) + '. C）或选项内容'});
                 return;
             }
             const targets = block.options.filter((o) => letters.indexOf(o.letter) >= 0);
@@ -333,7 +400,13 @@
                 plan.push({note: '第 ' + (block.num || i + 1) + ' 题没有选项 ' + letters.join('')});
                 return;
             }
-            plan.push({block, targets, note: ''});
+            const missing = letters.filter((l) => !block.options.some((o) => o.letter === l));
+            plan.push({
+                block, targets,
+                note: missing.length
+                    ? '第 ' + (block.num || i + 1) + ' 题没有选项 ' + missing.join('')
+                    : '',
+            });
         });
         return plan;
     }
@@ -344,6 +417,7 @@
         let lastBlock = null;
         for (const item of plan) {
             if (!item.block) { notes.push(item.note); continue; }
+            if (item.note) notes.push(item.note);
             for (const opt of item.targets) {
                 if (opt.checked) continue;
                 // 同一题 3 秒节流，不同题 0.9 秒，给 saveStudentAnswer 留时间
@@ -404,7 +478,7 @@
         const box = document.createElement('textarea');
         box.rows = 4;
         box.spellcheck = false;
-        box.placeholder = '1. B\n2、A、C\n3. 题干 -> B';
+        box.placeholder = '单选\n1. B  说明文字（可省略）\n多选\n2. ACD\n判断\n3. B';
         box.value = localStorage.getItem(ANSWER_KEY) || '';
         box.style.cssText = 'width:100%;box-sizing:border-box;font:12px/1.6 monospace;margin-bottom:6px;' +
             'border:1px solid #ddd;border-radius:4px;padding:4px;resize:vertical;';

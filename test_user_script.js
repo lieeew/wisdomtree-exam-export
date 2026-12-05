@@ -85,11 +85,13 @@ function option(letter, id, text, checked) {
   return lab;
 }
 
-function question(num, stem, options) {
+function question(num, stem, options, type) {
   const numSpan = el('span', '', String(num));
   const numBox = el('div', 'subject_num fl', '', [numSpan]);
   const describe = el('div', 'subject_describe', stem);
-  const typeBox = el('div', 'subject_type_describe fl', '', [numBox, describe]);
+  const typeSpan = el('span', 'subject_type', '【' + (type || '单选题') + '】 (2分)');
+  const typeAnnex = el('div', 'subject_type_annex', '', [typeSpan]);
+  const typeBox = el('div', 'subject_type_describe fl', '', [numBox, typeAnnex, describe]);
   const nodeBox = el('div', 'subject_node', '', options);
   const stemBox = el('div', 'subject_stem clearfix', '', [typeBox, nodeBox]);
   return el('div', 'examPaper_subject mt20', '', [stemBox]);
@@ -99,8 +101,10 @@ function question(num, stem, options) {
 
 const body = el('body');
 const page = el('div', 'wrap', '', [
-  question(1, '中国的首都是哪里？', [option('A', '11', '上海'), option('B', '12', '北京'), option('C', '13', '广州')]),
-  question(2, '判断：地球是圆的', [option('A', '21', '正确'), option('B', '22', '错误')]),
+  question(1, '中国的首都是哪里？', [option('A', '11', '上海'), option('B', '12', '北京'), option('C', '13', '广州')], '单选题'),
+  question(2, '红烧肉怎么做？', [option('A', '41', '文火'), option('B', '42', '武火'), option('C', '43', '旺火'), option('D', '44', ' microw')], '单选题'),
+  question(3, '下列哪些是直辖市？', [option('A', '31', '北京'), option('B', '32', '上海'), option('C', '33', '重庆'), option('D', '34', '天津')], '多选题'),
+  question(4, '判断：地球是圆的', [option('A', '21', '正确'), option('B', '22', '错误')], '判断题'),
 ]);
 body.children.push(page);
 link(body);
@@ -197,7 +201,8 @@ assert.strictEqual(byStem[0].stem, '中国的首都是哪里？');
 assert.strictEqual(byStem[0].value, '北京');
 
 const blocks = api.collectBlocks();
-assert.strictEqual(blocks.length, 2, '页面题目块数不对');
+const collectBlocks = () => blocks;
+assert.strictEqual(blocks.length, 4, '页面题目块数不对');
 assert.strictEqual(blocks[0].num, 1);
 assert.strictEqual(blocks[0].stem, '中国的首都是哪里？');
 assert.strictEqual(JSON.stringify(blocks[0].options.map((o) => o.letter)), '["A","B","C"]');
@@ -212,6 +217,44 @@ const plan = api.buildPlan(api.parseAnswerTable('1. B\n2. A'), blocks);
 assert.strictEqual(plan.length, 2);
 assert.strictEqual(plan[0].targets[0].letter, 'B');
 assert.strictEqual(plan[1].targets[0].letter, 'A');
+
+// ---- 真实答案表格式（小节 + 题号 + 字母 + 说明）----
+const table = [
+  '单选',
+  '1. B  早:中:晚 = 3:4:3',
+  '2. D  文火',
+  '多选',
+  '3. ACD  减少外出就餐；多蒸煮少油炸',
+  '判断（字母按你这份卷子的选项顺序）',
+  '4. B  错',
+].join('\n');
+const trows = api.parseAnswerTable(table);
+assert.strictEqual(trows.length, 4, '表头被当成答案行了');
+assert.strictEqual(trows[0].letters, 'B', '第 1 行字母不对');
+assert.strictEqual(trows[0].note, '早:中:晚 = 3:4:3', '说明文字没保留');
+assert.strictEqual(trows[0].section, '单选');
+assert.strictEqual(trows[0].indexInSection, 1);
+assert.strictEqual(trows[1].letters, 'D');
+assert.strictEqual(trows[1].section, '单选');
+assert.strictEqual(trows[1].indexInSection, 2);
+assert.strictEqual(trows[2].letters, 'ACD', '多选字母不对');
+assert.strictEqual(trows[2].section, '多选');
+assert.strictEqual(trows[2].indexInSection, 1);
+assert.strictEqual(trows[3].letters, 'B');
+assert.strictEqual(trows[3].section, '判断');
+assert.strictEqual(trows[3].indexInSection, 1);
+
+const missRows = api.parseAnswerTable('多选\n1. ABE  说明');
+const missPlan = api.buildPlan(missRows, collectBlocks());
+assert.ok(missPlan[0].note.indexOf('没有选项 E') >= 0, '缺选项时没提示');
+
+const tplan = api.buildPlan(trows, collectBlocks());
+assert.strictEqual(tplan.filter((p) => !p.block).length, 0, '有题没匹配上');
+assert.strictEqual(tplan[0].block.num, 1, '单选第 1 题没对上');
+assert.strictEqual(tplan[1].block.num, 2, '单选第 2 题没对上');
+assert.strictEqual(tplan[2].block.num, 3, '多选题没对上');
+assert.strictEqual(tplan[3].block.num, 4, '判断题没对上');
+assert.strictEqual(tplan[2].targets.map((o) => o.letter).join(''), 'ACD', '多选目标选项不对');
 
 (async () => {
   const result = await api.applyPlan(plan);
