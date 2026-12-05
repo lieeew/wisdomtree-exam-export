@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         学习通/智慧树 考试题目导出
+// @name         学习通/智慧树 考试导出与自动填答
 // @namespace    https://github.com/local/xxt-exam-export
-// @version      1.0.0
-// @description  在 onlineexamh5new.zhihuishu.com 的考试页，把题目和选项导出成 Markdown / CSV / JSON。只读，不交卷。
+// @version      1.1.0
+// @description  在 onlineexamh5new.zhihuishu.com 的考试页导出题目与选项（Markdown/CSV/JSON），并可按答案表自动勾选。只读，不交卷。
 // @author       local
 // @match        https://onlineexamh5new.zhihuishu.com/*
 // @match        https://examh5.zhihuishu.com/*
